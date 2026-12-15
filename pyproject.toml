@@ -1,0 +1,16 @@
+[build-system]
+requires = ['setuptools>=84.1.0']
+build-backend = 'setuptools.build_meta'
+
+[project]
+name = 'python-smp'
+version = '0.0.0'
+dependencies = [
+  'certifi',
+  'pika>=1.0.1',
+  'PyJWT>=2.15.0,<3.0.0',
+  'python-httpapiclient',
+]
+
+[tool.setuptools.packages.find]
+where = ['src']
