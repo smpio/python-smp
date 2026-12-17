@@ -43,8 +43,8 @@ class SmpApiClient(JsonResponseMixin, HelperMethodsMixin, BaseApiClient):
             if user_id is not None:
                 self.session.headers['X-SMP-UserId'] = str(user_id)
 
-    def get_media_client(self, credential):
-        return MediaClient(credential, session=self.session, base_url=self.base_url)
+    def get_media_client(self, credential, **kwargs):
+        return MediaClient(credential, session=self.session, base_url=self.base_url, **kwargs)
 
     def wrap_with_media_client(self, func, account_page_id, permissions, fail_silently=False):
         """
@@ -145,18 +145,21 @@ class SmpApiClient(JsonResponseMixin, HelperMethodsMixin, BaseApiClient):
 
 
 class MediaClient(SmpApiClient):
-    def __init__(self, credential, *, session=None, base_url=None):
+    def __init__(self, credential, *, session=None, base_url=None, app_lookup_timeout=DEFAULT_TIMEOUT,
+                 max_tries=None):
         super().__init__(base_url=base_url)
+        if max_tries is not None:
+            self.max_tries = max_tries
 
         self.credential = copy.copy(credential)
         if session is not None:
             self.session = session
 
         if not self.credential.get('app') and self.credential['app_id']:
-            self.credential['app'] = self.get(f'apps/v1/by-id/{self.credential["app_id"]}')
-            self.credential['app']['credential'] = self.get_one('app-credentials/v1/credentials/', params={
-                'app_id': self.credential['app']['id']
-            })
+            app = self.get(f'apps/v1/by-id/{self.credential["app_id"]}', timeout=app_lookup_timeout)
+            app['credential'] = self.get_one(
+                'app-credentials/v1/credentials/', timeout=app_lookup_timeout, params={'app_id': app['id']})
+            self.credential['app'] = app
 
         self.medium = self.credential['medium']
         self.base_url = self.base_url + f'client-{self.medium.replace("_", "-")}/'
